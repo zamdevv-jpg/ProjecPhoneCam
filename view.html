@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhoneCam — preview</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  .hud{
+    position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:7px;
+    font:11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;color:#dfe3e8;
+    background:rgba(0,0,0,.55);padding:6px 9px;border-radius:6px;
+    border:1px solid rgba(255,255,255,.07)
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:#ff6b6b;flex:none}
+  .hud.live .dot{background:#4cd7a4;animation:pulse 1.8s infinite}
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(76,215,164,.5)}
+    70%{box-shadow:0 0 0 6px rgba(76,215,164,0)}
+    100%{box-shadow:0 0 0 0 rgba(76,215,164,0)}
+  }
+  .wait{
+    position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;
+    align-items:center;justify-content:center;text-align:center;padding:24px;
+    color:#7b828c;font:13px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(90% 80% at 50% 40%,#101216 0%,#000 75%)
+  }
+  .wait b{color:#e3e6ea;font-weight:500;font-size:14px}
+  .wait code{
+    font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:#cfd4db;
+    background:#14171c;border:1px solid #2a3038;border-radius:8px;padding:8px 12px;
+    user-select:all;word-break:break-all;max-width:100%
+  }
+  .wait .hint{font-size:12px;color:#6f7681;max-width:340px}
+  body.clean .hud,body.clean .wait{display:none}
+  @media (prefers-reduced-motion:reduce){.hud.live .dot{animation:none}}
+</style>
+</head>
+<body>
+<img id="feed" alt="">
+<div class="hud" id="hud"><span class="dot"></span><span id="txt">OFFLINE</span></div>
+<div class="wait" id="wait">
+  <b>Menunggu HP tersambung</b>
+  <span>Buka link ini di Chrome HP:</span>
+  <code id="phoneUrl">__PHONE_URL__</code>
+  <span class="hint">Kalau muncul peringatan sertifikat, tap Advanced &gt; Proceed.
+  Lalu izinkan kamera dan tap Mulai kamera.</span>
+</div>
+<script>
+(() => {
+  const clean = new URLSearchParams(location.search).has('clean');
+  if (clean) document.body.classList.add('clean');
+
+  const img = document.getElementById('feed');
+  const hud = document.getElementById('hud');
+  const txt = document.getElementById('txt');
+  const wait = document.getElementById('wait');
+  let live = false;
+
+  function attach() {
+    img.src = '/stream?t=' + Date.now();
+  }
+
+  img.addEventListener('error', () => {
+    live = false;
+    setTimeout(attach, 900);
+  });
+  attach();
+
+  async function poll() {
+    try {
+      const res = await fetch('/status', { cache: 'no-store' });
+      const s = await res.json();
+      live = !!s.live;
+      if (live) {
+        hud.classList.add('live');
+        txt.textContent = 'LIVE ' + s.w + '×' + s.h + ' · ' + Math.round(s.fps) + ' fps';
+        wait.style.display = 'none';
+      } else {
+        hud.classList.remove('live');
+        txt.textContent = 'OFFLINE';
+        if (!clean) wait.style.display = 'flex';
+      }
+    } catch (e) {
+      hud.classList.remove('live');
+      txt.textContent = 'OFFLINE';
+      if (!clean) wait.style.display = 'flex';
+    }
+    setTimeout(poll, 1000);
+  }
+  poll();
+})();
+</script>
+</body>
+</html>
